@@ -1,0 +1,43 @@
+{
+  "id": "zhihu-hot",
+  "name": "知乎热榜",
+  "version": "1.0.0",
+  "author": "FeedHub",
+  "description": "知乎公开内容适配器示例。当前仅提供合规骨架，接入前须确认授权、robots 与站点条款。",
+  "entry": "index.js",
+  "runtime": "quickjs",
+  "permissions": {
+    "network": [
+      "www.zhihu.com"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "number",
+        "title": "每次获取条数",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 20
+      }
+    }
+  },
+  "schedule": {
+    "intervalMinutes": 30,
+    "cacheTtlSeconds": 300
+  },
+  "outputMapping": {
+    "title": "title",
+    "summary": "summary",
+    "url": "url",
+    "author": "author",
+    "publishedAt": "publishedAt",
+    "tags": "tags",
+    "hotScore": "hotScore"
+  },
+  "icon": "知",
+  "license": "MIT",
+  "category": "综合",
+  "homepage": "https://www.zhihu.com"
+}

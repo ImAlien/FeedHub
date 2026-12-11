@@ -1,0 +1,51 @@
+{
+  "id": "rss-reader",
+  "name": "RSS 订阅器",
+  "version": "1.0.0",
+  "author": "FeedHub",
+  "description": "让喜欢的博客和独立网站来到你的信息流。支持 RSS 2.0 和 Atom，域名需在权限中声明。",
+  "entry": "index.js",
+  "runtime": "quickjs",
+  "permissions": {
+    "network": [
+      "blog.rust-lang.org",
+      "sspai.com"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "title": "订阅地址",
+        "format": "uri",
+        "default": "https://blog.rust-lang.org/feed.xml",
+        "description": "此版本允许 blog.rust-lang.org 和 sspai.com；添加域名需提交新版本审核。"
+      },
+      "limit": {
+        "type": "number",
+        "title": "每次获取条数",
+        "default": 15,
+        "minimum": 1,
+        "maximum": 30
+      }
+    }
+  },
+  "schedule": {
+    "intervalMinutes": 30,
+    "cacheTtlSeconds": 300
+  },
+  "outputMapping": {
+    "title": "title",
+    "summary": "summary",
+    "url": "url",
+    "author": "author",
+    "publishedAt": "publishedAt",
+    "tags": "tags",
+    "hotScore": "hotScore"
+  },
+  "icon": "R",
+  "license": "MIT",
+  "category": "阅读",
+  "homepage": "https://www.rust-lang.org"
+}

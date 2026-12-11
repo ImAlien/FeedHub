@@ -1,0 +1,205 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String @id
+  name         String
+  email        String @unique
+  passwordHash String
+  role         String @default("reader")
+  createdAt    String
+  sessions Session[]
+  plugins Plugin[]
+  installations Installation[]
+  interactions Interaction[]
+  jobs FetchJob[]
+  reports Report[]
+  notifications Notification[]
+  ratings Rating[]
+  events AnalyticsEvent[]
+}
+
+model Session {
+  id        String @id
+  userId    String
+  expiresAt String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model Plugin {
+  id            String @id
+  manifest      Json
+  ownerId       String
+  status        String
+  activeVersion String
+  verified      Boolean
+  createdAt     String
+  owner User @relation(fields: [ownerId], references: [id])
+  versions PluginVersion[]
+  installations Installation[]
+  items FeedItem[]
+  jobs FetchJob[]
+  reports Report[]
+  ratings Rating[]
+}
+
+model PluginVersion {
+  id         String @id
+  pluginId   String
+  manifest   Json
+  code       String
+  checksum   String
+  signature  String
+  status     String
+  reviewNote String
+  createdAt  String
+  plugin Plugin @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  @@index([pluginId, status])
+}
+
+model Installation {
+  id            String @id
+  userId        String
+  pluginId      String
+  version       String
+  enabled       Boolean
+  config        Json
+  lastFetchedAt String?
+  nextRunAt     String
+  failures      Int
+  lastError     String?
+  refreshMinutes Int?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plugin Plugin @relation(fields: [pluginId], references: [id])
+  deliveries Delivery[]
+  @@unique([userId, pluginId])
+  @@index([enabled, nextRunAt])
+}
+
+model FeedItem {
+  id             String @id
+  sourcePluginId String
+  sourceName     String
+  title          String
+  summary        String
+  url            String
+  coverUrl       String?
+  author         String
+  publishedAt    String
+  tags           String[]
+  hotScore       Float
+  raw            Json
+  demo           Boolean
+  createdAt      String
+  plugin Plugin @relation(fields: [sourcePluginId], references: [id])
+  deliveries Delivery[]
+  interactions Interaction[]
+  events AnalyticsEvent[]
+  @@index([publishedAt])
+  @@index([sourcePluginId, hotScore])
+}
+
+model Delivery {
+  id             String @id
+  installationId String
+  itemId         String
+  installation Installation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  item FeedItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  @@unique([installationId, itemId])
+}
+
+model Interaction {
+  id     String @id
+  userId String
+  itemId String
+  saved  Boolean
+  liked  Boolean
+  readAt String?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item FeedItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  @@unique([userId, itemId])
+}
+
+model FetchJob {
+  id             String @id
+  installationId String
+  pluginId       String
+  userId         String
+  status         String
+  count          Int
+  duration       Int
+  error          String?
+  createdAt      String
+  finishedAt     String?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plugin Plugin @relation(fields: [pluginId], references: [id])
+  logs FetchLog[]
+  @@index([userId, createdAt])
+}
+
+model FetchLog {
+  id        String @id
+  jobId     String
+  level     String
+  message   String
+  createdAt String
+  job FetchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  @@index([jobId])
+}
+
+model Report {
+  id        String @id
+  userId    String
+  pluginId  String
+  reason    String
+  status    String
+  createdAt String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plugin Plugin @relation(fields: [pluginId], references: [id])
+}
+
+model Notification {
+  id        String @id
+  userId    String
+  title     String
+  body      String
+  read      Boolean
+  createdAt String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, read])
+}
+
+model Rating {
+  id       String @id
+  userId   String
+  pluginId String
+  score    Int
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plugin Plugin @relation(fields: [pluginId], references: [id])
+  @@unique([userId, pluginId])
+}
+
+model AnalyticsEvent {
+  id        String @id
+  userId    String
+  itemId    String
+  kind      String
+  createdAt String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item FeedItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  @@index([kind, createdAt])
+}
+
+model BlockedDomain {
+  id        String @id
+  domain    String @unique
+  reason    String
+  createdAt String
+}

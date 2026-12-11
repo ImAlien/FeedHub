@@ -1,0 +1,61 @@
+{
+  "name": "feedhub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,blue \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:web": "next dev --hostname 127.0.0.1",
+    "dev:api": "tsx watch server/index.ts",
+    "build": "prisma generate && next build",
+    "start": "concurrently -k -n api,web \"npm:start:api\" \"npm:start:web\"",
+    "start:web": "next start --hostname 0.0.0.0",
+    "start:api": "tsx server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "test:infra": "tsx scripts/infra-test.ts",
+    "test:deployment": "tsx scripts/smoke-deployment.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.2",
+    "@fastify/helmet": "^13.0.2",
+    "@fastify/multipart": "^9.3.0",
+    "@fastify/rate-limit": "^10.3.0",
+    "@prisma/adapter-pg": "^7.0.0",
+    "@prisma/client": "^7.0.0",
+    "bullmq": "^5.0.0",
+    "dotenv": "^17.2.3",
+    "fast-xml-parser": "^5.3.0",
+    "fastify": "^5.6.2",
+    "fflate": "^0.8.2",
+    "ipaddr.js": "^2.2.0",
+    "lucide-react": "^0.577.0",
+    "next": "^16.5.1",
+    "pg": "^8.16.3",
+    "quickjs-emscripten": "^0.31.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "robots-parser": "^3.0.1",
+    "zod": "^4.1.13"
+  },
+  "overrides": {
+    "effect": "3.22.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@tailwindcss/postcss": "^4.1.17",
+    "@types/node": "^24.10.0",
+    "@types/pg": "^8.15.6",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "concurrently": "^9.2.1",
+    "prisma": "^7.0.0",
+    "tailwindcss": "^4.1.17",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

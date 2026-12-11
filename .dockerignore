@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.env
+.env.*.local
+data
+generated
+test-results
+playwright-report
+*.log
+*.tsbuildinfo

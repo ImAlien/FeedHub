@@ -1,0 +1,53 @@
+{
+  "id": "hupu-hot",
+  "name": "虎扑热帖",
+  "version": "1.0.0",
+  "author": "FeedHub",
+  "description": "虎扑公开讨论适配器示例。当前仅提供合规骨架，不访问登录内容，不绕过访问限制。",
+  "entry": "index.js",
+  "runtime": "quickjs",
+  "permissions": {
+    "network": [
+      "bbs.hupu.com"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "section": {
+        "type": "string",
+        "title": "讨论分区",
+        "enum": [
+          "篮球",
+          "足球",
+          "步行街"
+        ],
+        "default": "篮球"
+      },
+      "limit": {
+        "type": "number",
+        "title": "每次获取条数",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 20
+      }
+    }
+  },
+  "schedule": {
+    "intervalMinutes": 30,
+    "cacheTtlSeconds": 300
+  },
+  "outputMapping": {
+    "title": "title",
+    "summary": "summary",
+    "url": "url",
+    "author": "author",
+    "publishedAt": "publishedAt",
+    "tags": "tags",
+    "hotScore": "hotScore"
+  },
+  "icon": "虎",
+  "license": "MIT",
+  "category": "体育",
+  "homepage": "https://bbs.hupu.com"
+}

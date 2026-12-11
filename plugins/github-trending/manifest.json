@@ -1,0 +1,55 @@
+{
+  "id": "github-trending",
+  "name": "GitHub 开源趋势",
+  "version": "1.0.0",
+  "author": "FeedHub",
+  "description": "通过 GitHub 官方搜索 API 发现近期创建且获得关注的公开仓库；这是开源趋势近似榜单。",
+  "entry": "index.js",
+  "runtime": "quickjs",
+  "permissions": {
+    "network": [
+      "api.github.com"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "language": {
+        "type": "string",
+        "title": "编程语言",
+        "enum": [
+          "all",
+          "TypeScript",
+          "Python",
+          "Rust",
+          "Go"
+        ],
+        "default": "all"
+      },
+      "limit": {
+        "type": "number",
+        "title": "每次获取条数",
+        "default": 15,
+        "minimum": 1,
+        "maximum": 30
+      }
+    }
+  },
+  "schedule": {
+    "intervalMinutes": 30,
+    "cacheTtlSeconds": 300
+  },
+  "outputMapping": {
+    "title": "title",
+    "summary": "summary",
+    "url": "url",
+    "author": "author",
+    "publishedAt": "publishedAt",
+    "tags": "tags",
+    "hotScore": "hotScore"
+  },
+  "icon": "G",
+  "license": "MIT",
+  "category": "开发",
+  "homepage": "https://github.com/explore"
+}

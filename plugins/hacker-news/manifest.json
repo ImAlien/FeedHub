@@ -1,0 +1,53 @@
+{
+  "id": "hacker-news",
+  "name": "Hacker News",
+  "version": "1.0.0",
+  "author": "FeedHub",
+  "description": "来自 Hacker News 官方 API 的科技与创业社区热榜，汇集值得深入阅读的技术讨论。",
+  "entry": "index.js",
+  "runtime": "quickjs",
+  "permissions": {
+    "network": [
+      "hacker-news.firebaseio.com"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "number",
+        "title": "每次获取条数",
+        "default": 12,
+        "minimum": 1,
+        "maximum": 20
+      },
+      "section": {
+        "type": "string",
+        "title": "榜单",
+        "enum": [
+          "topstories",
+          "newstories",
+          "beststories"
+        ],
+        "default": "topstories"
+      }
+    }
+  },
+  "schedule": {
+    "intervalMinutes": 30,
+    "cacheTtlSeconds": 300
+  },
+  "outputMapping": {
+    "title": "title",
+    "summary": "summary",
+    "url": "url",
+    "author": "author",
+    "publishedAt": "publishedAt",
+    "tags": "tags",
+    "hotScore": "hotScore"
+  },
+  "icon": "Y",
+  "license": "MIT",
+  "category": "科技",
+  "homepage": "https://news.ycombinator.com"
+}
