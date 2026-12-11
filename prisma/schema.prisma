@@ -76,6 +76,7 @@ model Installation {
   failures      Int
   lastError     String?
   refreshMinutes Int?
+  inputSnapshot Json?
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   plugin Plugin @relation(fields: [pluginId], references: [id])
   deliveries Delivery[]

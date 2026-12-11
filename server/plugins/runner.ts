@@ -7,13 +7,15 @@ import { manifestSchema, validateConfig } from '../../shared/manifest';
 import type { FeedItem, PluginConfig, PluginVersion } from '../../shared/types';
 
 const pluginCache = new Map<string, { expires: number; value: unknown }>();
-export async function runPlugin(version: PluginVersion, config: PluginConfig, options: { timeout?: number; blocked?: string[]; allowDraft?: boolean } = {}): Promise<{ items: FeedItem[]; logs: { level: string; message: string }[] }> {
+export async function runPlugin(version: PluginVersion, config: PluginConfig, options: { timeout?: number; blocked?: string[]; allowDraft?: boolean; input?: Record<string, unknown> | null; inputScope?: string } = {}): Promise<{ items: FeedItem[]; logs: { level: string; message: string }[] }> {
   const manifest = manifestSchema.parse(version.manifest);
   if (!verifySignature(manifest, version.code, version.checksum, version.signature)) throw new Error('插件包完整性校验失败');
   if (!options.allowDraft && version.status !== 'approved') throw new Error('插件版本尚未审核通过');
   const validated = validateConfig(manifest, config);
   const timeout = options.timeout || 20000;
-  const scope = `${version.checksum}:${createHash('sha256').update(JSON.stringify(validated)).digest('hex')}:`;
+  const input = manifest.permissions.input ? options.input ?? null : null;
+  if (JSON.stringify(input).length > 128 * 1024) throw new Error('导入数据超过 128 KB');
+  const scope = `${version.checksum}:${createHash('sha256').update(JSON.stringify([validated, input, options.inputScope])).digest('hex')}:`;
   const logs: { level: string; message: string }[] = [];
   const controller = new AbortController();
   let requests = 0, bridgeCalls = 0, settled = false;
@@ -23,7 +25,12 @@ export async function runPlugin(version: PluginVersion, config: PluginConfig, op
       if (settled) return;
       settled = true; clearTimeout(timer); controller.abort(); void worker.terminate();
       if (error) reject(error);
-      else { try { resolve({ items: normalizeItems(value, manifest), logs }); } catch (e) { reject(e); } }
+      else { try {
+        const items = normalizeItems(value, manifest);
+        // Imported data is private to an installation, including item IDs and saved items.
+        if (manifest.permissions.input) for (const item of items) item.id = createHash('sha256').update(`${options.inputScope || 'test'}:${item.id}`).digest('hex').slice(0, 32);
+        resolve({ items, logs });
+      } catch (e) { reject(e); } }
     };
     const timer = setTimeout(() => finish(new Error('插件运行超时，已终止隔离 Worker')), timeout + 1500);
     worker.on('error', error => finish(error));
@@ -37,7 +44,10 @@ export async function runPlugin(version: PluginVersion, config: PluginConfig, op
       try {
         const data = JSON.parse(message.data);
         let value: unknown;
-        if (message.method === 'fetch') {
+        if (message.method === 'input') {
+          if (!manifest.permissions.input) throw new Error('插件未声明读取导入数据权限');
+          value = input;
+        } else if (message.method === 'fetch') {
           if (++requests > 25) throw new Error('单次运行网络请求超过 25 次');
           value = await safeFetch(String(data), manifest.permissions.network, options.blocked || [], controller.signal);
         } else if (message.method === 'parseFeed') value = parseFeed(String(data));

@@ -33,10 +33,12 @@ test('PostgreSQL durability, singleton lock, relational constraints and Redis qu
     }
     assert.equal(store.read().items.filter(row=>row.sourcePluginId===id).length,1);
     assert.equal(store.read().deliveries.filter(row=>row.installationId.startsWith(id)).length,2);
+    await store.change(state => { state.installations.find(row => row.id === `${id}-1`)!.inputSnapshot = { schemaVersion:1, marker:'persisted input' }; });
     await scheduler.close(); await store.close();
     const reopened = await createStore({postgres:true});
     try {
       assert.equal(reopened.read().items.find(row=>row.sourcePluginId===id)?.title,'Durable queued feed');
+      assert.equal(reopened.read().installations.find(row=>row.id===`${id}-1`)?.inputSnapshot?.marker,'persisted input');
       await reopened.change(state=>{
         const jobs = new Set(state.jobs.filter(row=>row.pluginId===id).map(row=>row.id));
         state.logs = state.logs.filter(row=>!jobs.has(row.jobId));

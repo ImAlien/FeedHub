@@ -4,7 +4,7 @@ import { PrismaClient } from '../generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Client } from 'pg';
 import type { State } from '../shared/types';
-import { seedState } from './seed';
+import { seedState, addMissingBuiltins } from './seed';
 
 export interface Storage { read(): State; change<T>(fn: (state: State) => T | Promise<T>): Promise<T>; close(): Promise<void> }
 const models: Record<keyof State, string> = {
@@ -65,6 +65,7 @@ export async function createStore(options: { file?: string; demo?: boolean; post
       await rename(`${file}.tmp`, file);
     }
   }
+  await addMissingBuiltins(state);
   await persist(state);
   let tail: Promise<unknown> = Promise.resolve();
   return {

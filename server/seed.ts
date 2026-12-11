@@ -35,7 +35,7 @@ export async function seedState(demo: boolean): Promise<State> {
     const hash = checksum(manifest, code);
     state.plugins.push({ id: manifest.id, manifest, ownerId: 'admin', status: 'published', activeVersion: manifest.version, verified: true, createdAt: now });
     state.versions.push({ id: `${manifest.id}@${manifest.version}`, pluginId: manifest.id, manifest, code, checksum: hash, signature: sign(hash), status: 'approved', reviewNote: '内置适配器；知乎、虎扑为合规示例骨架。', createdAt: now });
-    if (demo) state.installations.push({ id: `demo-${manifest.id}`, userId: 'demo', pluginId: manifest.id, version: manifest.version, enabled: true, config: validateConfig(manifest, {}), lastFetchedAt: null, nextRunAt: new Date(Date.now() + 30 * 60000).toISOString(), failures: 0, lastError: null });
+    if (demo && !manifest.permissions.input) state.installations.push({ id: `demo-${manifest.id}`, userId: 'demo', pluginId: manifest.id, version: manifest.version, enabled: true, config: validateConfig(manifest, {}), lastFetchedAt: null, nextRunAt: new Date(Date.now() + 30 * 60000).toISOString(), failures: 0, lastError: null });
   }
   if (demo) {
     state.items = stories.map(([sourcePluginId, title, summary, tag, art, hotScore], i): FeedItem => ({
@@ -49,4 +49,15 @@ export async function seedState(demo: boolean): Promise<State> {
     state.notifications.push({ id: randomUUID(), userId: 'demo', title: '欢迎来到 FeedHub', body: '这里的初始内容是演示数据。点击刷新即可通过已安装插件获取真实公开内容。', read: false, createdAt: now });
   }
   return state;
+}
+
+/** Add newly shipped sources to existing databases without changing installed versions or reviews. */
+export async function addMissingBuiltins(state: State) {
+  for (const { manifest, code } of await loadBuiltins()) {
+    if (state.plugins.some(plugin => plugin.id === manifest.id)) continue;
+    const createdAt = new Date().toISOString();
+    const hash = checksum(manifest, code);
+    state.plugins.push({ id: manifest.id, manifest, ownerId: 'admin', status: 'published', activeVersion: manifest.version, verified: true, createdAt });
+    state.versions.push({ id: `${manifest.id}@${manifest.version}`, pluginId: manifest.id, manifest, code, checksum: hash, signature: sign(hash), status: 'approved', reviewNote: '随应用提供的内置插件。', createdAt });
+  }
 }

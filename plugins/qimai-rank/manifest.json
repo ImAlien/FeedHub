@@ -1,0 +1,24 @@
+{
+  "id": "qimai-rank",
+  "name": "七麦中美榜单",
+  "version": "1.0.0",
+  "author": "FeedHub",
+  "description": "从已登录的七麦全球榜单采集中美 iPhone 排名：应用与游戏分别统计免费榜、畅销榜，每榜前 10，共 8 榜 80 个名次。使用浏览器采集后导入；定时同步只读取最近一次导入的数据，不会自动登录七麦。",
+  "entry": "index.js",
+  "runtime": "quickjs",
+  "permissions": { "network": [], "input": true },
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "country": { "type": "string", "title": "国家", "enum": ["全部", "中国", "美国"], "default": "全部" },
+      "category": { "type": "string", "title": "类别", "enum": ["全部", "应用", "游戏"], "default": "全部" },
+      "chart": { "type": "string", "title": "榜单", "enum": ["全部", "免费榜", "畅销榜"], "default": "全部" }
+    }
+  },
+  "schedule": { "intervalMinutes": 360, "cacheTtlSeconds": 300 },
+  "outputMapping": {},
+  "icon": "七",
+  "license": "MIT",
+  "category": "榜单",
+  "homepage": "https://www.qimai.cn/rank/globalrank"
+}

@@ -13,6 +13,7 @@ import { hashPassword, sessionHash, verifyPassword } from './auth';
 import { checksum, sign } from './plugins/signing';
 import { runPlugin } from './plugins/runner';
 import { Scheduler } from './scheduler';
+import { QIMAI_ID, qimaiSnapshotSchema } from '../shared/qimai';
 
 declare module 'fastify' { interface FastifyRequest { user: User | null } }
 class HttpError extends Error { constructor(public statusCode: number, message: string) { super(message); } }
@@ -46,6 +47,7 @@ export async function buildApp(store: Storage, options: { logger?: boolean; demo
   const demo = options.demo ?? (process.env.SEED_DEMO !== 'false' && process.env.NODE_ENV !== 'production');
   const app = Fastify({ logger: options.logger ?? true, bodyLimit: 600 * 1024, trustProxy: false });
   const scheduler = new Scheduler(store);
+  const inputRuns = new Set<string>();
   await app.register(cookie);
   await app.register(helmet, { contentSecurityPolicy: false });
   await app.register(rateLimit, { max: 240, timeWindow: '1 minute' });
@@ -113,6 +115,51 @@ export async function buildApp(store: Storage, options: { logger?: boolean; demo
     return { plugin, versions: state.versions.filter(row => row.pluginId === plugin.id && row.status === 'approved').map(({ manifest, createdAt, reviewNote }) => ({ version: manifest.version, createdAt, reviewNote })) };
   });
   app.get('/api/subscriptions', async request => ({ plugins: store.read().installations.filter(row => row.userId === requireUser(request).id).map(row => pluginView(store.read(), row.pluginId, request.user!.id)) }));
+  app.get('/api/sources/qimai', async request => {
+    const user = requireUser(request);
+    const installation = store.read().installations.find(row => row.userId === user.id && row.pluginId === QIMAI_ID);
+    return { snapshot: installation?.inputSnapshot || null };
+  });
+  app.post('/api/sources/qimai/import', async request => {
+    const user = requireUser(request);
+    const snapshot = qimaiSnapshotSchema.parse(request.body);
+    const state = store.read();
+    const plugin = state.plugins.find(row => row.id === QIMAI_ID && row.status === 'published') || fail(404, '七麦插件不可用');
+    const existing = state.installations.find(row => row.userId === user.id && row.pluginId === QIMAI_ID);
+    const version = state.versions.find(row => row.pluginId === QIMAI_ID && row.manifest.version === (existing?.version || plugin.activeVersion) && row.status === 'approved') || fail(409, '插件版本不可用');
+    const installationId = existing?.id || randomUUID();
+    const config = existing?.config || validateConfig(version.manifest, {});
+    const started = Date.now();
+    if (inputRuns.has(user.id) || inputRuns.size >= 2) fail(429, '已有导入正在处理，请稍后重试');
+    inputRuns.add(user.id);
+    let result: Awaited<ReturnType<typeof runPlugin>>;
+    try { result = await runPlugin(version, config, { input: snapshot, inputScope: installationId }); }
+    finally { inputRuns.delete(user.id); }
+    await store.change(state => {
+      if (!state.plugins.some(row => row.id === QIMAI_ID && row.status === 'published')) fail(409, '七麦插件已下架');
+      let installation = state.installations.find(row => row.userId === user.id && row.pluginId === QIMAI_ID);
+      if (installation && (installation.id !== installationId || installation.version !== version.manifest.version || JSON.stringify(installation.config) !== JSON.stringify(config))) fail(409, '订阅已改变，请重新导入');
+      if (installation?.inputSnapshot && new Date(String(installation.inputSnapshot.capturedAt)).getTime() > new Date(snapshot.capturedAt).getTime()) fail(409, '已有更新的采集数据，旧快照未覆盖');
+      if (!installation) {
+        if (existing) fail(409, '订阅已卸载，请重新导入');
+        installation = { id: installationId, userId: user.id, pluginId: QIMAI_ID, version: version.manifest.version, enabled: true, config, lastFetchedAt: null, nextRunAt: now(), failures: 0, lastError: null };
+        state.installations.push(installation);
+      }
+      installation.inputSnapshot = snapshot;
+      installation.lastFetchedAt = now(); installation.lastError = null; installation.failures = 0;
+      installation.nextRunAt = new Date(Date.now() + Math.max(installation.refreshMinutes || 0, version.manifest.schedule.intervalMinutes) * 60000).toISOString();
+      state.deliveries = state.deliveries.filter(row => row.installationId !== installationId);
+      for (const item of result.items) {
+        const index = state.items.findIndex(row => row.id === item.id);
+        if (index < 0) state.items.push(item); else state.items[index] = { ...item, createdAt: state.items[index].createdAt };
+        state.deliveries.push({ id: `${installationId}:${item.id}`, installationId, itemId: item.id });
+      }
+      const jobId = randomUUID();
+      state.jobs.push({ id: jobId, installationId, userId: user.id, pluginId: QIMAI_ID, status: 'success', count: result.items.length, duration: Date.now() - started, error: null, createdAt: now(), finishedAt: now() });
+      for (const log of result.logs) state.logs.push({ ...log, id: randomUUID(), jobId, createdAt: now() });
+    });
+    return { ok: true, boards: 8, entries: 80, feedItems: result.items.length, snapshot };
+  });
   app.get('/api/subscriptions/:id/manifest', async request => {
     const user = requireUser(request);
     const installation = store.read().installations.find(row => row.id === param(request) && row.userId === user.id) || fail(404, '订阅不存在');

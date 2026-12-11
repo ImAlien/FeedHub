@@ -52,6 +52,17 @@ GET /api/feed?source=hacker-news&tag=开发&q=工具&sort=latest&mode=all&limit=
 | GET `/notifications` | 最近 30 条通知 |
 | POST `/notifications/read` | 当前用户通知全部已读 |
 
+## 七麦导入数据源
+
+以下接口都要求登录（本地演示模式使用当前演示读者），沿用 Origin/跨站写入限制。
+
+| 方法 / 路径 | 请求 / 响应 |
+| --- | --- |
+| GET `/sources/qimai` | `{ snapshot: QimaiSnapshot \| null }`，只读当前用户的订阅输入 |
+| POST `/sources/qimai/import` | 完整快照，格式见 `shared/qimai.ts`；返回 `{ ok, boards: 8, entries: 80, feedItems, snapshot }` |
+
+导入先校验 8 个维度组合、每榜 10 条、连续名次、榜内唯一 App ID、合法日期和完整字段，再运行已审核插件，原子写入当前用户的订阅/快照/摘要/任务日志。首次导入自动安装；不会覆盖其他用户的数据。缺项或额外字段返回 400，旧采集时间或处理中订阅改变返回 409；失败保留此前数据。定时同步读取此快照，不访问登录网站。
+
 ## 开发者
 
 | 方法 / 路径 | 请求 / 说明 |

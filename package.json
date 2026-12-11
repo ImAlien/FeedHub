@@ -16,6 +16,7 @@
     "test": "tsx --test tests/*.test.ts",
     "test:infra": "tsx scripts/infra-test.ts",
     "test:deployment": "tsx scripts/smoke-deployment.ts",
+    "qimai:collect": "tsx scripts/collect-qimai.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:studio": "prisma studio"

@@ -44,6 +44,7 @@ export class Scheduler {
     if (!installation) return null;
     const plugin = this.store.read().plugins.find(row => row.id === installation.pluginId && row.status === 'published');
     if (!plugin) return null;
+    if (plugin.manifest.permissions.input && !installation.inputSnapshot) return null;
     const recent = this.store.read().jobs.findLast(row => row.installationId === installationId);
     if (manual && recent && Date.now() - new Date(recent.createdAt).getTime() < 30000) return recent;
     const job: FetchJob = { id: randomUUID(), installationId, pluginId: installation.pluginId, userId: installation.userId, status: 'queued', count: 0, duration: 0, error: null, createdAt: new Date().toISOString(), finishedAt: null };
@@ -78,7 +79,8 @@ export class Scheduler {
       if (!plugin || !version) throw new Error('插件已下架或版本不可用');
       if (version.manifest.permissions.network.some(host => this.store.read().blockedDomains.some(row => host === row.domain || host.endsWith(`.${row.domain}`)))) throw new Error('此插件访问的来源已被平台封禁');
       await this.store.change(state => { state.jobs.find(row => row.id === jobId)!.status = 'running'; });
-      const key = createHash('sha256').update(`${version.checksum}:${JSON.stringify(installation.config)}`).digest('hex');
+      const inputKey = version.manifest.permissions.input ? JSON.stringify([installation.id, installation.inputSnapshot]) : '';
+      const key = createHash('sha256').update(`${version.checksum}:${JSON.stringify(installation.config)}:${inputKey}`).digest('hex');
       let cached = this.cache.get(key);
       const redis = this.queue ? await this.queue.client : null;
       if (redis && !cached) {
@@ -86,7 +88,7 @@ export class Scheduler {
         if (stored) cached = JSON.parse(stored);
       }
       const cacheHit = cached && cached.expires > Date.now();
-      const result = cacheHit ? { items: cached!.items, logs: [{ level: 'info', message: '命中插件结果缓存' }] } : await runPlugin(version, installation.config, { blocked: this.store.read().blockedDomains.map(row => row.domain) });
+      const result = cacheHit ? { items: cached!.items, logs: [{ level: 'info', message: '命中插件结果缓存' }] } : await runPlugin(version, installation.config, { blocked: this.store.read().blockedDomains.map(row => row.domain), input: installation.inputSnapshot, inputScope: installation.id });
       const entry = cacheHit ? cached! : { expires: Date.now() + version.manifest.schedule.cacheTtlSeconds * 1000, items: result.items };
       if (this.cache.size >= 200) this.cache.delete(this.cache.keys().next().value!);
       this.cache.set(key, entry);
@@ -94,7 +96,9 @@ export class Scheduler {
       await this.store.change(state => {
         const current = state.installations.find(row => row.id === installation.id);
         if (!current?.enabled || current.version !== installation.version || JSON.stringify(current.config) !== JSON.stringify(installation.config)) throw new Error('订阅配置已改变，已丢弃旧抓取结果');
+        if (JSON.stringify(current.inputSnapshot) !== JSON.stringify(installation.inputSnapshot)) throw new Error('导入数据已更新，已丢弃旧处理结果');
         if (!state.plugins.some(row => row.id === plugin.id && row.status === 'published')) throw new Error('插件已下架，已丢弃抓取结果');
+        if (version.manifest.permissions.input) state.deliveries = state.deliveries.filter(row => row.installationId !== installation.id);
         for (const item of result.items) {
           const index = state.items.findIndex(row => row.id === item.id);
           if (index < 0) state.items.push(item); else state.items[index] = { ...item, createdAt: state.items[index].createdAt };
@@ -113,7 +117,7 @@ export class Scheduler {
         const row = state.jobs.find(row => row.id === jobId);
         if (row) { row.status = 'failed'; row.error = message; row.duration = Date.now() - started; row.finishedAt = new Date().toISOString(); }
         const current = state.installations.find(row => row.id === job.installationId);
-        if (current) {
+        if (current && JSON.stringify(current.inputSnapshot) === JSON.stringify(installation?.inputSnapshot)) {
           current.failures++; current.lastError = message;
           current.nextRunAt = new Date(Date.now() + Math.min(3600000, 60000 * 2 ** Math.min(current.failures, 6))).toISOString();
           if (current.failures === 1 || current.failures === 3) state.notifications.push({ id: randomUUID(), userId: current.userId, title: '订阅源抓取失败', body: `${state.plugins.find(row => row.id === current.pluginId)?.manifest.name}：${message}`, read: false, createdAt: new Date().toISOString() });

@@ -49,6 +49,7 @@ try {
       return result.value;
     };
     const context = Object.freeze({
+      input: () => rpc('input', null),
       fetch: async url => {
         const res = await rpc('fetch', String(url));
         return Object.freeze({ ok: true, status: res.status, text: async () => res.body, json: async () => JSON.parse(res.body) });

@@ -18,7 +18,7 @@ export interface Manifest {
   description: string;
   entry: string;
   runtime: 'quickjs';
-  permissions: { network: string[] };
+  permissions: { network: string[]; input?: boolean };
   configSchema: { type: 'object'; properties: Record<string, ConfigField>; required?: string[] };
   schedule: { intervalMinutes: number; cacheTtlSeconds: number };
   outputMapping: Record<string, string>;
@@ -75,6 +75,7 @@ export interface Installation {
   failures: number;
   lastError: string | null;
   refreshMinutes?: number | null;
+  inputSnapshot?: Record<string, unknown> | null;
 }
 export interface User { id: string; name: string; email: string; passwordHash: string; role: 'reader' | 'admin'; createdAt: string }
 export interface Session { id: string; userId: string; expiresAt: string }
@@ -104,6 +105,7 @@ export type PublicUser = Omit<User, 'passwordHash'>;
 
 /** The complete host capability surface available to QuickJS plugin code. */
 export interface PluginContext {
+  input(): Promise<Record<string, unknown> | null>;
   fetch(url: string): Promise<{ ok: boolean; status: number; text(): Promise<string>; json(): Promise<unknown> }>;
   logger: { info(message: string): Promise<void>; warn(message: string): Promise<void>; error(message: string): Promise<void> };
   cache: { get(key: string): Promise<unknown | null>; set(key: string, value: unknown, ttlSeconds?: number): Promise<void> };

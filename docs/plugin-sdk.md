@@ -58,6 +58,7 @@ export async function fetchFeed(config, context) {
 | 能力 | 约束 |
 | --- | --- |
 | `context.fetch(url)` | 仅 GET，无自定义 headers/body/cookies；返回 `{ ok, status, text(), json() }`；非 2xx 抛错 |
+| `context.input()` | 需声明 `permissions.input: true`；读取当前订阅导入的数据，没有数据时返回 null，未授权时抛错；最多 128 KB，不提供文件/凭据访问 |
 | `context.logger.info/warn/error(message)` | 每运行最多记录 50 条，每条截断到 1000 字符；返回 Promise |
 | `context.cache.get(key)` | 不存在/过期返回 null；包摘要与配置自动隔离 |
 | `context.cache.set(key, value, ttl=300)` | JSON 可序列化、每条≤64 KB，TTL 最大 3600 秒，返回 Promise |
@@ -74,7 +75,7 @@ QuickJS 没有 Node 的 process/require/fs，也没有浏览器 window、DOM、f
 
 | 字段 | 平台处理 |
 | --- | --- |
-| id | 平台根据插件 ID + 规范 URL 生成，忽略来源随意 ID |
+| id | 平台根据插件 ID + 规范 URL 生成，忽略来源随意 ID；输入型插件额外按订阅 ID 隔离 |
 | sourcePluginId / sourceName | 平台根据审核 Manifest 设置 |
 | title | 必须非空，去标签，最多 240 字符 |
 | summary | 纯文本最多 1200 字符；不渲染源站 HTML |
@@ -89,6 +90,14 @@ QuickJS 没有 Node 的 process/require/fs，也没有浏览器 window、DOM、f
 无效单条会跳过；非空数组全部无效则任务失败。统一卡片的来源、摘要、收藏等交互均由平台渲染。
 
 ## 发布与更新
+
+### 登录网站的导入型数据源
+
+七麦适配器声明 `permissions: { network: [], input: true }`，通过当前订阅的 `inputSnapshot` 读取经校验的榜单。浏览器采集程序独立运行，登录状态只保留在本机；平台没有第三方 Cookie 代理。当前导入入口只支持七麦的严格快照格式，普通开发者试运行不会自动注入任何其他订阅的数据。
+
+平台按包摘要、配置、订阅及输入内容隔离输入型插件的缓存与内容 ID，防止两个用户互相覆盖。输入更新后旧任务结果会被丢弃。普通流只包含本次结果，已收藏或已读的历史条目继续保留。定时同步仅重新处理现有快照，不应宣称它会刷新网站数据。
+
+### 审核流程
 
 开发者中心保存草稿 → 试运行 → 提交 → 管理员检查授权/域名/源码/输出 → 审核通过。修改包时增加版本号重新创建，不覆盖已保存版本。
 

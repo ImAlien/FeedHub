@@ -42,6 +42,20 @@ Windows PowerShell 如果 npm.ps1 被执行策略限制，使用 `npm.cmd`。开
 
 演示文章是本项目编写的示例摘要，标记“示例”。来源按钮指向对应站点首页；真实抓取成功后加入真实内容，不会将示例伪装成新闻。
 
+## 七麦中美榜单插件
+
+在 [榜单入口](http://localhost:3000/?source=qimai-rank) 查看中国、美国的 iPhone 应用/游戏免费榜和畅销榜：8 榜，每榜 10 名，支持筛选与 CSV/JSON 导出。
+
+```bash
+npm run qimai:collect
+```
+
+脚本打开专用 Chrome，首次需在该浏览器中登录七麦，后续复用本机会话。完成后在榜单页导入 `data/qimai/latest.json`，自动安装插件并生成信息流摘要。FeedHub 里的定时刷新只处理已导入快照；更新排名需重新采集并导入。浏览器登录目录、榜单数据均在忽略的 `data/` 中。
+
+已有 PostgreSQL 部署升级时先运行 `npm run db:migrate`，新增的 `Installation.inputSnapshot` 保存当前用户的导入数据。文件存储无需迁移；新内置插件会在重启后加入已有市场。
+
+详细使用方式、来源口径与限制：[七麦插件说明](plugins/qimai-rank/README.md)。
+
 ## PostgreSQL + Redis 本地开发
 
 ```bash

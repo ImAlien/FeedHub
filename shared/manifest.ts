@@ -11,7 +11,7 @@ export const manifestSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9-]{2,59}$/), name: z.string().min(2).max(60),
   version: z.string().regex(/^\d+\.\d+\.\d+$/), author: z.string().min(1).max(80),
   description: z.string().min(10).max(1000), entry: z.literal('index.js'), runtime: z.literal('quickjs'),
-  permissions: z.object({ network: z.array(domain).max(10) }).strict(),
+  permissions: z.object({ network: z.array(domain).max(10), input: z.boolean().optional() }).strict(),
   configSchema: z.object({ type: z.literal('object'), properties: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/), field), required: z.array(z.string()).optional() }).strict(),
   schedule: z.object({ intervalMinutes: z.number().int().min(5).max(10080), cacheTtlSeconds: z.number().int().min(60).max(86400) }).strict(),
   outputMapping: z.record(z.string().max(40), z.string().regex(/^[a-zA-Z][\w.]{0,100}$/)),
